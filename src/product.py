@@ -5,8 +5,8 @@ import sys
 NAME = "SuperDesigner"
 SLUG = "superdesigner"
 VERSION = "2.0.0"
-LICENSE_SERVER = "https://example.invalid"
-PUBLIC_KEY = ""
+LICENSE_SERVER = "https://license-server-production-a694a05b.up.railway.app"
+PUBLIC_KEY = "35d93d7ae17466399f1c04f5126bb90172fbedbf3fab90ffd504725a61995bbf"
 
 INSTRUCTIONS = (
     "Works on the drawing open in full AutoCAD on this Windows computer (not AutoCAD LT). Answer in the user's "
