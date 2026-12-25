@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ניהול רישיונות</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef1f3;color:#1c2830;font:16px/1.5 Arial,Helvetica,sans-serif}
+[hidden]{display:none!important}
+main{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+h1{font-size:22px;margin:0}h2{font-size:18px;margin:0 0 12px}
+.box{background:#fff;border:1px solid #d5dde2;border-radius:6px;padding:16px;margin-bottom:14px}
+label{display:block;font-size:14px;color:#4b5b66;margin-bottom:10px}
+input,select,textarea{display:block;width:100%;font:inherit;color:inherit;margin-top:4px;padding:10px;border:1px solid #aebbc4;border-radius:4px;background:#fff}
+textarea{min-height:190px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border:1px solid #aebbc4;border-radius:4px;background:#fff;color:#1c2830;cursor:pointer}
+button.main{background:#14506b;border-color:#14506b;color:#fff}
+button.stop{color:#a32a1e;border-color:#d9a9a4}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #6fb1cf;outline-offset:1px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.name{font-weight:bold;font-size:17px;overflow-wrap:anywhere}
+.sub{font-size:14px;color:#4b5b66;overflow-wrap:anywhere}
+.key{direction:ltr;text-align:right;font:15px/1.4 Consolas,Menlo,monospace;margin:8px 0;overflow-wrap:anywhere;user-select:all}
+.st{font-size:14px;font-weight:bold;white-space:nowrap}
+.active{color:#1b6b3c}.waiting{color:#865400}.expired,.revoked{color:#a32a1e}
+details{margin-top:10px}summary{cursor:pointer;padding:8px 0;font-size:15px;color:#14506b}
+ul{margin:10px 0 0;padding:0 18px 0 0;font-size:14px;color:#4b5b66}
+#msg{position:fixed;bottom:16px;right:16px;left:16px;max-width:480px;margin:auto;background:#1c2830;color:#fff;padding:12px 16px;border-radius:4px}
+</style></head><body><main>
+<section id="login" class="box" hidden><h1 style="margin-bottom:12px">ניהול רישיונות</h1>
+<form id="lf"><label>סיסמה<input id="pw" type="password" autocomplete="current-password" required></label><button class="main">כניסה</button></form></section>
+<section id="app" hidden>
+<header><h1>ניהול רישיונות</h1><button id="out">יציאה</button></header>
+<form id="nf" class="box"><h2>רישיון חדש</h2>
+<label>שם הלקוח<input id="customer" required maxlength="120"></label>
+<label>מייל<input id="email" type="email" dir="ltr" maxlength="200"></label>
+<div class="two"><label>סוג<select id="plan"><option value="trial">טריאל</option><option value="full">רישיון מלא</option></select></label>
+<label id="dl">ימי טריאל<input id="days" type="number" min="1" max="90" value="7"></label>
+<label id="ml" hidden>תקופה<select id="months"><option value="12">שנה</option><option value="1">חודש</option><option value="">ללא הגבלת זמן</option></select></label></div>
+<button class="main">יצירת מפתח</button></form>
+<div id="made" class="box" hidden><h2>המפתח מוכן</h2><div class="key" id="mk"></div>
+<label>הודעה ללקוח<textarea id="mt"></textarea></label><button class="main" id="mc">העתקת ההודעה</button></div>
+<h2 id="count"></h2><div id="list"></div>
+<details class="box"><summary>הגדרות וגיבוי</summary>
+<form id="sf"><label>פרטי קשר שהלקוח רואה כשהטריאל נגמר<input id="contact" maxlength="300"></label><button>שמירה</button></form>
+<p class="sub">הגיבוי כולל את כל הרישיונות ואת מפתח החתימה. בלי מפתח החתימה ההתקנות אצל הלקוחות יפסיקו לעבוד, לכן שומרים את הקובץ במקום בטוח.</p>
+<button id="bk">הורדת גיבוי</button></details>
+</section></main><div id="msg" role="status" hidden></div>
+<script>
+const $=i=>document.getElementById(i);let data=[],timer;
+const ST={active:'פעיל',waiting:'טרם הופעל',expired:'הסתיים',revoked:'חסום'};
+const dt=t=>t?new Date(t*1000).toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'}):'';
+function say(t){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('msg').hidden=true,4000)}
+async function api(p,b){const r=await fetch('/admin/'+p,b===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Admin':'1'},body:JSON.stringify(b)});
+ const j=await r.json().catch(()=>({}));if(!r.ok){if(p!=='login'&&(r.status===401||r.status===503)){show(false);const e=Error('');e.quiet=1;throw e}throw Error(typeof j.detail==='string'?j.detail:'הפרטים לא תקינים')}return j}
+const run=f=>async e=>{if(e&&e.preventDefault)e.preventDefault();try{await f(e)}catch(x){if(!x.quiet)say(x.message||'אין חיבור לשרת')}};
+function show(on){$('login').hidden=on;$('app').hidden=!on}
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+async function copy(t){try{await navigator.clipboard.writeText(t);say('הועתק')}catch(e){say('ההעתקה נחסמה, אפשר לסמן ולהעתיק ידנית')}}
+function left(s){const h=Math.max(0,Math.ceil((s-Date.now()/1000)/3600));return h>48?'נשארו '+Math.ceil(h/24)+' ימים':'נשארו '+h+' שעות'}
+function when(l){if(l.status==='waiting')return l.plan==='trial'?l.trial_days+' ימים מרגע ההפעלה':(l.expires?'עד '+dt(l.expires):'ללא הגבלת זמן');
+ if(!l.expires)return'ללא הגבלת זמן';return l.status==='active'?left(l.expires)+', עד '+dt(l.expires):'הסתיים ב-'+dt(l.expires)}
+function render(){$('count').textContent=data.length?'רישיונות ('+data.length+')':'עדיין אין רישיונות';$('list').replaceChildren(...data.map(l=>{
+ const b=el('div','box'),t=el('div','top'),n=el('div');n.append(el('div','name',l.customer),el('div','sub',l.email));t.append(n,el('span','st '+l.status,ST[l.status]));b.append(t);
+ b.append(el('div','key',l.key),el('div','sub',(l.plan==='trial'?'טריאל, ':'רישיון מלא, ')+when(l)),el('div','sub',l.last_seen?'נראה לאחרונה '+dt(l.last_seen):'עוד לא היה בשימוש'));
+ const d=el('details');d.append(el('summary','','פעולות והיסטוריה'));const r=el('div','row');
+ const add=(x,a,q,c)=>{const k=el('button',c||'',x);k.onclick=run(async()=>{if(q&&!confirm(q))return;await api('licenses/'+l.id,a);say('עודכן');await load()});r.append(k)};
+ const cp=el('button','','העתקת מפתח');cp.onclick=()=>copy(l.key);r.append(cp);
+ if(l.plan==='trial')add('הארכה ב-7 ימים',{action:'extend',days:7});
+ add(l.plan==='trial'?'רישיון מלא לשנה':'חידוש לשנה',{action:'full',months:12},(l.plan==='trial'?'להפוך לרישיון מלא לשנה את ':'לחדש לשנה את ')+l.customer+'?','main');
+ if(l.plan==='trial'||l.expires)add('מלא ללא הגבלת זמן',{action:'full'},'לתת ל'+l.customer+' רישיון ללא הגבלת זמן?');
+ if(l.locked)add('מעבר למחשב אחר',{action:'release'},'לשחרר את המפתח כדי שאפשר יהיה להפעיל אותו במחשב אחר?');
+ add(l.status==='revoked'?'ביטול חסימה':'חסימה',{action:l.status==='revoked'?'restore':'revoke'},l.status==='revoked'?'':'לחסום את '+l.customer+'?',l.status==='revoked'?'':'stop');
+ const u=el('ul');l.events.forEach(e=>u.append(el('li','',dt(e.at)+' '+e.what)));d.append(r,u);b.append(d);return b}))}
+async function load(){const j=await api('licenses');data=j.licenses;if(document.activeElement!==$('contact'))$('contact').value=j.contact;render();show(true)}
+$('lf').onsubmit=run(async()=>{await api('login',{password:$('pw').value});$('pw').value='';await load()});
+$('out').onclick=run(async()=>{await api('logout',{});show(false)});
+$('plan').onchange=()=>{const f=$('plan').value==='full';$('ml').hidden=!f;$('dl').hidden=f};
+$('nf').onsubmit=run(async()=>{const p=$('plan').value,days=+$('days').value,c=$('customer').value.trim(),m=+$('months').value||null;
+ const j=await api('licenses',{customer:c,email:$('email').value,plan:p,trial_days:p==='trial'?days:7,months:p==='full'?m:null});
+ $('mk').textContent=j.key;$('mt').value='שלום '+c+',\n\n'+(p==='trial'?'מצורף קובץ ההתקנה של המחבר ל-AutoCAD, עם '+days+' ימי ניסיון שמתחילים ברגע ההפעלה.':'מצורף קובץ ההתקנה של המחבר ל-AutoCAD.')
+ +'\n\nהמפתח שלך:\n'+j.key+'\n\nפותחים את הקובץ באפליקציית Claude במחשב, לוחצים התקנה ומדביקים את המפתח בשדה הרישיון. אחר כך פותחים שרטוט ב-AutoCAD וכותבים ל-Claude: תסתכל על התוכנית הפתוחה.\n\nהמפתח מתאים למחשב אחד.';
+ $('made').hidden=false;$('customer').value='';$('email').value='';await load();$('made').scrollIntoView({behavior:'smooth'})});
+$('mc').onclick=()=>copy($('mt').value);
+$('sf').onsubmit=run(async()=>{await api('settings',{contact:$('contact').value});say('נשמר')});
+$('bk').onclick=()=>{location.href='/admin/backup'};
+run(load)();
+</script></body></html>

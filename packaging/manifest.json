@@ -1,0 +1,26 @@
+{
+  "manifest_version": "0.2",
+  "name": "superdesigner",
+  "display_name": "SuperDesigner for AutoCAD",
+  "version": "2.0.0",
+  "description": "Lets Claude read, check, scan, propose layouts and make 3D views from the drawing open in AutoCAD.",
+  "author": { "name": "SuperDesigner" },
+  "server": {
+    "type": "binary",
+    "entry_point": "SuperDesigner/SuperDesigner.exe",
+    "mcp_config": {
+      "command": "${__dirname}/SuperDesigner/SuperDesigner.exe",
+      "env": { "LICENSE_KEY": "${user_config.license_key}", "PYTHONIOENCODING": "utf-8" }
+    }
+  },
+  "user_config": {
+    "license_key": {
+      "type": "string",
+      "title": "License key",
+      "description": "The key you received. Leave blank to activate later from inside Claude.",
+      "required": false,
+      "sensitive": false
+    }
+  },
+  "compatibility": { "platforms": ["win32"] }
+}
