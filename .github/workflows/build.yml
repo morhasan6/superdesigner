@@ -7,20 +7,26 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+      WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - name: Compile and package
+      - name: Compile and stage libraries
         shell: pwsh
         run: ./build/build_windows.ps1 -Version 2.0.0
-      - name: Sign
+      - name: Sign the app files
         shell: pwsh
-        env:
-          WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
-          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
         run: ./build/sign_windows.ps1
-      - name: Assemble the extension
+      - name: Build the installer
+        shell: pwsh
+        run: ./build/build_installer.ps1 -Version 2.0.0
+      - name: Sign the installer
+        shell: pwsh
+        run: ./build/sign_windows.ps1 -Path dist/SuperDesigner-Setup.exe
+      - name: Assemble the Claude extension
         shell: pwsh
         run: |
           Copy-Item packaging/manifest.json dist/SuperDesigner/manifest.json
@@ -28,4 +34,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: superdesigner-windows
-          path: dist/superdesigner.mcpb
+          path: |
+            dist/SuperDesigner-Setup.exe
+            dist/superdesigner.mcpb
