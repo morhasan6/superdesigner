@@ -21,6 +21,7 @@ python -m nuitka `
   --company-name="SuperDesigner" --product-name="SuperDesigner" `
   --file-version=$Version --product-version=$Version `
   --windows-console-mode=disable `
+  --windows-icon-from-ico=(Join-Path $root "packaging\icon.ico") `
   --include-module=server --include-module=studio --include-module=geometry `
   --include-module=geometry_check --include-module=live_check `
   --include-module=scan_tools --include-module=report `

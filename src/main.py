@@ -20,10 +20,71 @@ def _run_scan_engine(job_path: str) -> None:
     engine.main(job_path)
 
 
+def _claude_config_paths():
+    """Every claude_desktop_config.json on this machine (regular and Microsoft Store installs)."""
+    import glob
+    paths = []
+    appdata = os.environ.get("APPDATA")
+    if appdata:
+        paths.append(os.path.join(appdata, "Claude", "claude_desktop_config.json"))
+    local = os.environ.get("LOCALAPPDATA")
+    if local:
+        for d in glob.glob(os.path.join(local, "Packages", "Claude_*", "LocalCache", "Roaming", "Claude")):
+            paths.append(os.path.join(d, "claude_desktop_config.json"))
+    return paths
+
+
+def _register(license_key: str = "", remove: bool = False) -> None:
+    """Add (or remove) the connector in Claude Desktop so the user never edits anything by hand."""
+    import json
+    import product
+    exe = sys.executable
+    wrote = False
+    for cfg in _claude_config_paths():
+        folder = os.path.dirname(cfg)
+        if not os.path.isdir(folder):
+            if remove:
+                continue
+            try:
+                os.makedirs(folder, exist_ok=True)
+            except OSError:
+                continue
+        data = {}
+        if os.path.isfile(cfg):
+            try:
+                with open(cfg, encoding="utf-8") as f:
+                    data = json.load(f) or {}
+            except (ValueError, OSError):
+                data = {}
+        if not isinstance(data, dict):
+            data = {}
+        servers = data.setdefault("mcpServers", {})
+        if remove:
+            servers.pop(product.SLUG, None)
+        else:
+            entry = {"command": exe, "env": {"PYTHONIOENCODING": "utf-8"}}
+            if license_key:
+                entry["env"]["LICENSE_KEY"] = license_key
+            servers[product.SLUG] = entry
+        try:
+            with open(cfg, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=2)
+            wrote = True
+        except OSError:
+            pass
+    print("removed" if remove else ("registered" if wrote else "no Claude config found"))
+
+
 def main() -> None:
     if "--version" in sys.argv:
         import product
         print(product.NAME, product.VERSION)
+        return
+    if sys.argv[1:2] == ["--install"]:
+        _register(sys.argv[2] if len(sys.argv) > 2 else "")
+        return
+    if sys.argv[1:2] == ["--uninstall"]:
+        _register(remove=True)
         return
     if len(sys.argv) >= 3 and sys.argv[1] == "--scan-engine":
         _run_scan_engine(sys.argv[2])
